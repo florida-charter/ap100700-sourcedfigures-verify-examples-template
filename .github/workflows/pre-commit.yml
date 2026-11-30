@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  pre-commit:
-    name: pre-commit
+  prek:
+    name: prek
     runs-on: ubuntu-latest
     steps:
       - name: Refuse fork pull requests
@@ -43,16 +43,3 @@ jobs:
         uses: ./actions/prek-ci
         with:
           token: ${{ secrets.FCG_HOOKS_TOKEN }}
-
-  prek:
-    # The same hooks result under the new required name (PLAT-1629). Once the
-    # org ruleset requires prek, the hooks job itself is renamed and this goes.
-    if: ${{ always() }}
-    needs: pre-commit
-    permissions: {}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Require the hooks job to succeed
-        env:
-          RESULT: ${{ needs.pre-commit.result }}
-        run: test "$RESULT" = success
