@@ -61,7 +61,9 @@ jobs:
           contains(github.event.issue.title, '@claude')) &&
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
           github.event.issue.author_association))
-    runs-on: [self-hosted, linux, x64, slim]
+    # GitHub-hosted: a public repo never runs on the shared self-hosted
+    # pool (PLAT-1669).
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
@@ -71,8 +73,7 @@ jobs:
     steps:
       # PLAT-900: fail fork PRs before checkout instead of skipping them. Inline
       # because this public repo cannot use the private hooks-preflight action
-      # (PLAT-1654). This job runs on a persistent self-hosted runner, so the
-      # stale-rewrite cleanup from that action is kept below as well.
+      # (PLAT-1654). On a GitHub-hosted runner the fork refusal is all it needs.
       - name: Refuse fork pull requests
         if: >-
           github.event.pull_request
@@ -80,19 +81,6 @@ jobs:
         run: |
           echo "::error::Fork pull requests are refused (PLAT-900)"
           exit 1
-
-      # $HOME on the self-hosted runner outlives the job. Remove only the
-      # x-access-token rewrites an older hooks-token run wrote, as
-      # hooks-preflight does, so checkout cannot pick up a stale token.
-      - name: Remove stale FCG hooks-token rewrites
-        run: |
-          { git config --global --get-regexp '^url\.https://x-access-token:[^@]*@github\.com/(florida-charter/)?\.insteadof$' || true; } \
-            | while read -r key value; do
-                case "$value" in
-                  https://github.com/|https://github.com/florida-charter/)
-                    git config --global --remove-section "${key%.insteadof}" ;;
-                esac
-              done
 
       - name: Checkout repository
         uses: actions/checkout@v7
