@@ -69,9 +69,30 @@ jobs:
       id-token: write
       actions: read  # Required for Claude to read CI results on PRs
     steps:
-      - uses: florida-charter/ap100316-universal-precommit-checks-tool/actions/hooks-preflight@v2.0.1
-        with:
-          token-required: "false"
+      # PLAT-900: fail fork PRs before checkout instead of skipping them. Inline
+      # because this public repo cannot use the private hooks-preflight action
+      # (PLAT-1654). This job runs on a persistent self-hosted runner, so the
+      # stale-rewrite cleanup from that action is kept below as well.
+      - name: Refuse fork pull requests
+        if: >-
+          github.event.pull_request
+          && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork pull requests are refused (PLAT-900)"
+          exit 1
+
+      # $HOME on the self-hosted runner outlives the job. Remove only the
+      # x-access-token rewrites an older hooks-token run wrote, as
+      # hooks-preflight does, so checkout cannot pick up a stale token.
+      - name: Remove stale FCG hooks-token rewrites
+        run: |
+          { git config --global --get-regexp '^url\.https://x-access-token:[^@]*@github\.com/(florida-charter/)?\.insteadof$' || true; } \
+            | while read -r key value; do
+                case "$value" in
+                  https://github.com/|https://github.com/florida-charter/)
+                    git config --global --remove-section "${key%.insteadof}" ;;
+                esac
+              done
 
       - name: Checkout repository
         uses: actions/checkout@v7
