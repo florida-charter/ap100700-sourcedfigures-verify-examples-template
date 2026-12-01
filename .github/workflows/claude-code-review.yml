@@ -67,10 +67,16 @@ jobs:
       reason: ${{ steps.verdict.outputs.reason }}
 
     steps:
-      # PLAT-900: fail fork PRs before checkout instead of skipping them.
-      - uses: florida-charter/ap100316-universal-precommit-checks-tool/actions/hooks-preflight@v2.0.1
-        with:
-          token-required: "false"
+      # PLAT-900: fail fork PRs before checkout instead of skipping them. Inline
+      # because this public repo cannot use the private hooks-preflight action
+      # (PLAT-1654); on GitHub-hosted runners the fork refusal is all it needs.
+      - name: Refuse fork pull requests
+        if: >-
+          github.event.pull_request
+          && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork pull requests are refused (PLAT-900)"
+          exit 1
 
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -203,10 +209,16 @@ jobs:
       pull-requests: write
 
     steps:
-      # PLAT-900: fail fork PRs before checkout instead of skipping them.
-      - uses: florida-charter/ap100316-universal-precommit-checks-tool/actions/hooks-preflight@v2.0.1
-        with:
-          token-required: "false"
+      # PLAT-900: fail fork PRs before checkout instead of skipping them. Inline
+      # because this public repo cannot use the private hooks-preflight action
+      # (PLAT-1654); on GitHub-hosted runners the fork refusal is all it needs.
+      - name: Refuse fork pull requests
+        if: >-
+          github.event.pull_request
+          && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork pull requests are refused (PLAT-900)"
+          exit 1
 
       - name: Report on the pull request whether the review ran
         env:
