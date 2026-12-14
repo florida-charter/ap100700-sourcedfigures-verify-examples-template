@@ -19,9 +19,9 @@ That test signs up a Free key and requires a `matches` verdict.
 
 ## Before any change
 
-1. A Jira ticket in the **`DEV`** project.
-2. Branch from `main`: `feature/DEV-<n>-<short-slug>`.
-3. Commits: `feature/DEV-<n>: [verify] <short description>`.
+1. An open Jira ticket for the change.
+2. Branch from `main`: `feature/<JIRA-KEY>-<short-slug>`.
+3. Commits: `feature/<JIRA-KEY>: [verify] <short description>`.
 
 ## Hard rules
 
