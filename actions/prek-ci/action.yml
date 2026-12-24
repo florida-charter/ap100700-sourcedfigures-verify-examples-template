@@ -1,5 +1,5 @@
 name: FCG prek CI for the public examples repository
-description: Install the fleet's pinned prek release, prepare its hooks, and check every file.
+description: Install the latest prek release, prepare its hooks, and check every file.
 
 inputs:
   token:
@@ -12,17 +12,35 @@ runs:
     - name: Install prek
       shell: bash
       env:
-        PREK_VERSION: "0.5.10"
-        PREK_SHA256: "5c832a9ccd0855b7c054320d8921d90165a37459d3ac175923bdf121ff1aa9b1"  # pragma: allowlist secret
+        # Raises the GitHub API rate limit. The releases are public.
+        GITHUB_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        archive="$RUNNER_TEMP/prek.tar.gz"
-        curl -fsSLo "$archive" \
-          "https://github.com/j178/prek/releases/download/v${PREK_VERSION}/prek-x86_64-unknown-linux-gnu.tar.gz"
-        echo "${PREK_SHA256}  $archive" | sha256sum -c -
-        tar -xzf "$archive" -C "$RUNNER_TEMP"
-        install -Dm755 "$RUNNER_TEMP/prek-x86_64-unknown-linux-gnu/prek" "$HOME/.local/bin/prek"
+        # The newest release that has been public for at least 72 hours, never a
+        # pinned version (PLAT-1894). The checksum is the one published with it.
+        : "${RUNNER_TEMP:?RUNNER_TEMP is required}"
+        asset="prek-x86_64-unknown-linux-gnu.tar.gz"
+        mkdir -p "$HOME/.local/bin" "$RUNNER_TEMP/prek-ci"
+        cd "$RUNNER_TEMP/prek-ci"
+        curl --fail --retry 5 --retry-all-errors -sSLo releases.json \
+          -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+          "https://api.github.com/repos/j178/prek/releases?per_page=30"
+        tag="$(jq -r '
+          [.[] | select((.draft or .prerelease) | not)
+               | select((.published_at | fromdateiso8601) <= now - 72 * 3600)]
+          | max_by(.published_at).tag_name // empty' releases.json)"
+        if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::could not find a prek release at least 72 hours old"
+          exit 1
+        fi
+        base="https://github.com/j178/prek/releases/download/${tag}"
+        curl --fail --retry 5 --retry-all-errors -sSLo "$asset" "$base/$asset"
+        curl --fail --retry 5 --retry-all-errors -sSLo "$asset.sha256" "$base/$asset.sha256"
+        sha256sum -c "$asset.sha256"
+        tar -xzf "$asset"
+        install -m 0755 prek-x86_64-unknown-linux-gnu/prek "$HOME/.local/bin/prek"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        "$HOME/.local/bin/prek" --version
 
     - name: Install hook environments
       uses: ./.fcg-hook-actions/hooks-token-run
