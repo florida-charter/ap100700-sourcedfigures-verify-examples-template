@@ -10,7 +10,11 @@ Do not submit a directory listing from this file.
 
 - Transport: streamable HTTP
 - URL: `{origin}/mcp`
-- Signup: `POST {origin}/signup` with a JSON body whose only field is `email`
+- Signup: `POST {origin}/signup` with a JSON body of two fields, `email` and
+  `terms_version`
+- Terms: read them at `{origin}/terms` before you sign up. Sending
+  `terms_version` accepts them.
+- Current version: `{origin}/llms.txt` gives the `terms_version` value to send
 - Header on `tools/call`: `Authorization: Bearer <key>`
 - `initialize` and `tools/list` need no key
 
